@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #f4f3ee;
+    color: #0a0a0a;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #f4f3ee;
+    color: #0a0a0a;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Neo-Brutalist Hard Offset Shadows & Tactile Press States */
+.brutal-shadow {
+  box-shadow: 6px 6px 0px #0a0a0a;
+}
+
+.brutal-shadow-sm {
+  box-shadow: 4px 4px 0px #0a0a0a;
+}
+
+.brutal-shadow-lg {
+  box-shadow: 8px 8px 0px #0a0a0a;
+}
+
+.brutal-press {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease;
+}
+
+.brutal-press:hover {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0px #0a0a0a;
+}
+
+.brutal-press:active {
+  transform: translate(6px, 6px);
+  box-shadow: 0px 0px 0px #0a0a0a;
+}
+
+/* Subtle Architectural Graph Paper Grid */
+.brutal-grid-bg {
+  background-image: linear-gradient(to right, rgba(10, 10, 10, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 10, 10, 0.06) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+@keyframes brutal-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-brutal-marquee {
+  display: flex;
+  width: max-content;
+  animation: brutal-marquee 26s linear infinite;
+}
+
+.animate-brutal-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-brutal-marquee {
+    animation: none;
+  }
+  .brutal-press,
+  .brutal-press:hover,
+  .brutal-press:active {
+    transition: none;
+    transform: none;
+  }
+}
