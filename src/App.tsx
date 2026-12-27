@@ -272,62 +272,61 @@ export default function App() {
               </div>
             </div>
 
-            {/* Asymmetric Neo-Brutalist Hero Split */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-              {/* Left Block: Editorial Positioning + Intro + Primary CTA */}
-              <div className="lg:col-span-7 bg-white border-[3px] border-[#0A0A0A] brutal-shadow p-6 sm:p-10 flex flex-col justify-between gap-8">
-                <div className="space-y-5">
-                  <p className="font-display text-xl sm:text-2xl md:text-[1.75rem] font-black uppercase tracking-tight leading-[1.12] text-[#0A0A0A]">
-                    {cms.profile.subBanner}
-                  </p>
+            {/* Full-Width Horizontal Landscape Creator Banner */}
+            <a
+              href={cms.profile.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open Raghav Talks Daily on Instagram"
+              className="group relative block w-full bg-[#0A0A0A] border-[3px] border-[#0A0A0A] brutal-shadow-lg brutal-press overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40FF]"
+            >
+              <ResilientImage
+                src={cms.profile.heroImage}
+                alt="Raghav Talks Daily — Official Creator Banner"
+                fallbackTitle="RAGHAV TALKS DAILY"
+                priority
+                className="w-full h-auto block transition-transform duration-300 group-hover:scale-[1.015]"
+              />
 
-                  <p className="text-base sm:text-lg text-[#0A0A0A]/85 leading-[1.65] max-w-[58ch] font-medium">
-                    {cms.profile.intro}
-                  </p>
-                </div>
+              {/* Neo-Brutalist Corner Profile Tag in top-right negative space */}
+              <div className="absolute top-3 right-3 bg-[#CCFF00] text-[#0A0A0A] px-3 py-1.5 border-2 border-[#0A0A0A] inline-flex items-center gap-1.5">
+                <span className="font-mono text-[11px] font-bold uppercase">
+                  {cms.profile.handle}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </div>
+            </a>
 
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  <a
-                    href="#collaborate"
-                    className="inline-flex items-center gap-2.5 px-6 py-4 font-display text-sm sm:text-base font-black uppercase tracking-wide bg-[#CCFF00] text-[#0A0A0A] border-[3px] border-[#0A0A0A] brutal-shadow brutal-press whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40FF]"
-                  >
-                    <span>LET&apos;S WORK TOGETHER</span>
-                    <ArrowRight className="w-5 h-5" aria-hidden="true" />
-                  </a>
+            {/* Full-Width Horizontal Positioning + Primary CTAs Strip */}
+            <div className="bg-white border-[3px] border-[#0A0A0A] brutal-shadow p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+              <div className="lg:col-span-7 space-y-3">
+                <p className="font-display text-xl sm:text-2xl font-black uppercase tracking-tight leading-[1.12] text-[#0A0A0A]">
+                  {cms.profile.subBanner}
+                </p>
 
-                  <a
-                    href={cms.profile.instagramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-4 font-mono text-xs sm:text-sm font-bold uppercase bg-white text-[#0A0A0A] border-[3px] border-[#0A0A0A] brutal-shadow-sm brutal-press whitespace-nowrap shrink-0"
-                  >
-                    <span>{cms.profile.handle}</span>
-                    <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                  </a>
-                </div>
+                <p className="text-base sm:text-lg text-[#0A0A0A]/85 leading-[1.6] max-w-[64ch] font-medium">
+                  {cms.profile.intro}
+                </p>
               </div>
 
-              {/* Right Block: High-Contrast Framed Portrait + Graphic Sticker */}
-              <div className="lg:col-span-5 relative">
-                <div className="relative h-full min-h-[340px] sm:min-h-[400px] bg-[#1E40FF] border-[3px] border-[#0A0A0A] brutal-shadow-lg overflow-hidden">
-                  <ResilientImage
-                    src={cms.profile.heroImage}
-                    alt="Raghav Sharma, creator of Raghav Talks Daily"
-                    fallbackTitle="RAGHAV TALKS DAILY"
-                    priority
-                    className="w-full h-full lg:h-full object-cover object-top"
-                  />
+              <div className="lg:col-span-5 flex flex-wrap items-center lg:justify-end gap-4">
+                <a
+                  href="#collaborate"
+                  className="inline-flex items-center gap-2.5 px-6 py-4 font-display text-sm sm:text-base font-black uppercase tracking-wide bg-[#CCFF00] text-[#0A0A0A] border-[3px] border-[#0A0A0A] brutal-shadow brutal-press whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40FF]"
+                >
+                  <span>LET&apos;S WORK TOGETHER</span>
+                  <ArrowRight className="w-5 h-5" aria-hidden="true" />
+                </a>
 
-                  {/* Neo-Brutalist Rotated Graphic Stamp */}
-                  <div className="absolute bottom-4 left-4 bg-[#FFE500] text-[#0A0A0A] px-3.5 py-2 border-[3px] border-[#0A0A0A] brutal-shadow-sm -rotate-2">
-                    <div className="font-display text-xs sm:text-sm font-black uppercase leading-none">
-                      RAGHAV SHARMA
-                    </div>
-                    <div className="font-mono text-[10px] font-bold uppercase mt-1">
-                      CREATOR · {cms.profile.handle}
-                    </div>
-                  </div>
-                </div>
+                <a
+                  href={cms.profile.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-4 font-mono text-xs sm:text-sm font-bold uppercase bg-white text-[#0A0A0A] border-[3px] border-[#0A0A0A] brutal-shadow-sm brutal-press whitespace-nowrap shrink-0"
+                >
+                  <span>{cms.profile.handle}</span>
+                  <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                </a>
               </div>
             </div>
 

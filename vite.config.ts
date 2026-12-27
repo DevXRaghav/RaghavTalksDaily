@@ -26,14 +26,18 @@ export default defineConfig(() => {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
           // Mirror production build into deploy/ so cPanel Git deployment can
-          // copy prebuilt static files directly without needing GitHub Actions.
+          // copy prebuilt static files directly.
           const deployDir = path.resolve(__dirname, 'deploy');
           if (fs.existsSync(distDir)) {
             fs.rmSync(deployDir, {recursive: true, force: true});
             fs.cpSync(distDir, deployDir, {recursive: true, force: true});
-            const aistudioTmp = path.resolve(deployDir, 'assets', 'aistudio');
-            if (fs.existsSync(aistudioTmp)) {
-              fs.rmSync(aistudioTmp, {recursive: true, force: true});
+            const aistudioDir = path.resolve(deployDir, 'assets', 'aistudio');
+            if (fs.existsSync(aistudioDir)) {
+              for (const entry of fs.readdirSync(aistudioDir)) {
+                if (entry !== 'image_27d6d345.png') {
+                  fs.rmSync(path.resolve(aistudioDir, entry), {recursive: true, force: true});
+                }
+              }
             }
           }
         },

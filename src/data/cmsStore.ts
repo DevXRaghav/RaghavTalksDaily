@@ -213,7 +213,7 @@ export function sanitizeThumbnailUrl(rawInput?: string): string | undefined {
   if (!rawInput) return undefined;
   const trimmed = rawInput.trim();
   if (!trimmed) return undefined;
-  if (trimmed.startsWith('/src/assets/images/')) {
+  if (trimmed.startsWith('/src/assets/images/') || trimmed.startsWith('/assets/aistudio/')) {
     return trimmed;
   }
   try {
@@ -249,8 +249,8 @@ export const DEFAULT_CMS_STATE: CmsState = {
     subBanner: 'BUSINESS. MONEY. LIFESTYLE. EVERYTHING THAT MOVES THE WORLD.',
     intro:
       "I'm Raghav Sharma, a digital content creator exploring business, entrepreneurship, wealth, luxury lifestyles, automobiles, entertainment and trending stories.",
-    heroImage: '/src/assets/images/apple_hero_creator_1798270978426.jpg',
-    instagramUrl: 'https://www.instagram.com/raghavtalksdaily/?hl=en',
+    heroImage: '/assets/aistudio/image_27d6d345.png',
+    instagramUrl: 'https://www.instagram.com/raghavtalksdaily/',
     youtubeUrl: 'https://www.youtube.com/@raghavtalksdaily',
     businessEmail: 'sharmaraghav1311@gmail.com',
     contactPhone: '+91 98100 00000',
@@ -332,7 +332,7 @@ export const DEFAULT_CMS_STATE: CmsState = {
       caption:
         'Breaking down import duties, factory allocations, and why rare luxury automobiles outperform standard assets.',
       category: 'Cars & Automobiles',
-      instagramUrl: 'https://www.instagram.com/raghavtalksdaily/?hl=en',
+      instagramUrl: 'https://www.instagram.com/raghavtalksdaily/',
       thumbnailUrl: '/src/assets/images/reel_luxury_auto_bright_1798270980298.jpg',
       viewsLabel: '1.2M VIEWS',
       likesLabel: '84K LIKES',
@@ -345,7 +345,7 @@ export const DEFAULT_CMS_STATE: CmsState = {
       caption:
         'Public equity stakes, private holding structures, and financial trivia decoded in 60 seconds.',
       category: 'Money & Wealth',
-      instagramUrl: 'https://www.instagram.com/raghavtalksdaily/?hl=en',
+      instagramUrl: 'https://www.instagram.com/raghavtalksdaily/',
       thumbnailUrl: '/src/assets/images/brutalist_reel_culture_1798271701869.jpg',
       viewsLabel: '940K VIEWS',
       likesLabel: '62K LIKES',
@@ -358,7 +358,7 @@ export const DEFAULT_CMS_STATE: CmsState = {
       caption:
         'Hand-finished Swiss horology, ultra-low production runs, and quiet luxury collecting.',
       category: 'Luxury Lifestyle',
-      instagramUrl: 'https://www.instagram.com/raghavtalksdaily/?hl=en',
+      instagramUrl: 'https://www.instagram.com/raghavtalksdaily/',
       thumbnailUrl: '/src/assets/images/reel_wealth_horology_bright_1798270980312.jpg',
       viewsLabel: '780K VIEWS',
       likesLabel: '51K LIKES',
@@ -371,7 +371,7 @@ export const DEFAULT_CMS_STATE: CmsState = {
       caption:
         'How global founders and family offices structure landmark skyline real estate portfolios.',
       category: 'Business & Entrepreneurship',
-      instagramUrl: 'https://www.instagram.com/raghavtalksdaily/?hl=en',
+      instagramUrl: 'https://www.instagram.com/raghavtalksdaily/',
       thumbnailUrl: '/src/assets/images/reel_business_architecture_bright_1798270981178.jpg',
       viewsLabel: '690K VIEWS',
       likesLabel: '47K LIKES',
@@ -396,8 +396,13 @@ export function sanitizeCmsPayload(parsed: Partial<CmsState>): CmsState {
     mergedProfile.youtubeUrl,
     DEFAULT_CMS_STATE.profile.youtubeUrl
   );
+  const migratedHero =
+    mergedProfile.heroImage === '/src/assets/images/apple_hero_creator_1798270978426.jpg' ||
+    mergedProfile.heroImage === '/assets/aistudio/image_6d975b3d.png'
+      ? DEFAULT_CMS_STATE.profile.heroImage
+      : mergedProfile.heroImage;
   mergedProfile.heroImage =
-    sanitizeThumbnailUrl(mergedProfile.heroImage) || DEFAULT_CMS_STATE.profile.heroImage;
+    sanitizeThumbnailUrl(migratedHero) || DEFAULT_CMS_STATE.profile.heroImage;
 
   const rawMetrics = parsed.metrics || ({} as Partial<LiveMetrics>);
   const safeMetrics: LiveMetrics = {
