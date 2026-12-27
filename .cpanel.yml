@@ -2,5 +2,7 @@
 deployment:
   tasks:
     - export DEPLOYPATH=$HOME/public_html/
-    - /bin/mkdir -p "$DEPLOYPATH"
-    - /bin/cp -Rf deploy/. "$DEPLOYPATH"
+    - /bin/cp -f deploy/index.html $DEPLOYPATH
+    - /bin/cp -f deploy/.htaccess $DEPLOYPATH
+    - /bin/cp -Rf deploy/assets $DEPLOYPATH
+    - /bin/cp -Rf deploy/src $DEPLOYPATH
