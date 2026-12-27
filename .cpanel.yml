@@ -1,6 +1,6 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/raghavta/public_html/
-    - /bin/mkdir -p $DEPLOYPATH
-    - /bin/cp -Rf deploy/. $DEPLOYPATH
+    - export DEPLOYPATH=$HOME/public_html/
+    - /bin/mkdir -p "$DEPLOYPATH"
+    - /bin/cp -Rf deploy/. "$DEPLOYPATH"
