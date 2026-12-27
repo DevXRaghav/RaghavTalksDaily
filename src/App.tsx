@@ -1,10 +1,9 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
   Check,
   Copy,
-  Play,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -16,12 +15,11 @@ import {
   saveCmsState,
   type BusinessEnquiry,
   type CmsState,
-  type InstagramReelItem,
 } from './data/cmsStore';
 import { Header } from './components/Header';
 import { ResilientImage } from './components/ResilientImage';
 import { ContentDiagram } from './components/ContentDiagram';
-import { ReelPlayerModal } from './components/ReelPlayerModal';
+import { ElfsightInstagramFeed } from './components/ElfsightInstagramFeed';
 import { AdminCmsDrawer, type AdminTab } from './components/AdminCmsDrawer';
 
 interface EnquiryDraft {
@@ -49,11 +47,10 @@ const MARQUEE_TOKENS = [
 
 export default function App() {
   const [cms, setCms] = useState<CmsState>(() => loadCmsState());
-  const [selectedReelFilter, setSelectedReelFilter] = useState<string>('ALL');
-  const [activeReel, setActiveReel] = useState<InstagramReelItem | null>(null);
 
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminInitialTab, setAdminInitialTab] = useState<AdminTab>('stats');
+  const [adminToken, setAdminToken] = useState<string | null>(null);
 
   // Section 03 Collaboration Form
   const [enquiryDraft, setEnquiryDraft] = useState<EnquiryDraft>(INITIAL_ENQUIRY);
@@ -91,20 +88,7 @@ export default function App() {
     setAdminOpen(true);
   };
 
-  const reelFilterOptions = useMemo(
-    () => ['ALL', ...cms.categories.map((c) => c.name)],
-    [cms.categories]
-  );
-
-  const filteredReels = useMemo(() => {
-    if (selectedReelFilter === 'ALL') return cms.reels;
-    return cms.reels.filter(
-      (reel) => reel.category.toLowerCase() === selectedReelFilter.toLowerCase()
-    );
-  }, [cms.reels, selectedReelFilter]);
-
-  const handleDiagramFilterSelect = (categoryName: string) => {
-    setSelectedReelFilter(categoryName);
+  const handleDiagramFilterSelect = () => {
     const target = document.getElementById('reels-showcase');
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -236,7 +220,7 @@ export default function App() {
     <div className="min-h-screen bg-[#F4F3EE] text-[#0A0A0A]">
       <Header
         brandName={cms.profile.brandName}
-        enquiryCount={newEnquiryCount}
+        enquiryCount={adminToken ? newEnquiryCount : 0}
         onOpenAdmin={() => openAdminAt('stats')}
       />
 
@@ -278,22 +262,23 @@ export default function App() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Open Raghav Talks Daily on Instagram"
-              className="group relative block w-full bg-[#0A0A0A] border-[3px] border-[#0A0A0A] brutal-shadow-lg brutal-press overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40FF]"
+              className="group relative block w-full bg-[#0A0A0A] border-[3px] border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] sm:shadow-[8px_8px_0px_#0A0A0A] brutal-press overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40FF]"
             >
               <ResilientImage
                 src={cms.profile.heroImage}
                 alt="Raghav Talks Daily — Official Creator Banner"
                 fallbackTitle="RAGHAV TALKS DAILY"
                 priority
-                className="w-full h-auto block transition-transform duration-300 group-hover:scale-[1.015]"
+                className="w-full aspect-[23/10] sm:aspect-auto sm:h-auto object-cover object-[49%_50%] block transition-transform duration-300 sm:group-hover:scale-[1.015]"
               />
 
-              {/* Neo-Brutalist Corner Profile Tag in top-right negative space */}
-              <div className="absolute top-3 right-3 bg-[#CCFF00] text-[#0A0A0A] px-3 py-1.5 border-2 border-[#0A0A0A] inline-flex items-center gap-1.5">
-                <span className="font-mono text-[11px] font-bold uppercase">
+              {/* Docked bottom bar on phones so artwork stays unobstructed; corner badge on sm+ */}
+              <div className="w-full sm:w-auto sm:absolute sm:top-3 sm:right-3 bg-[#CCFF00] text-[#0A0A0A] px-3.5 py-2 sm:px-3 sm:py-1.5 border-t-[3px] sm:border-2 border-[#0A0A0A] flex sm:inline-flex items-center justify-between sm:justify-start gap-1.5">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wide">
+                  <span className="sm:hidden">INSTAGRAM · </span>
                   {cms.profile.handle}
                 </span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </div>
             </a>
 
@@ -430,28 +415,19 @@ export default function App() {
               />
             </div>
 
-            {/* Part B: Instagram Reels Gallery */}
+            {/* Part B: Live Instagram Feed Showcase (Elfsight) */}
             <div id="reels-showcase" className="space-y-7 scroll-mt-24">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div className="space-y-2">
                   <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#FF4D00]">
-                    INSTAGRAM REELS GALLERY
+                    LIVE INSTAGRAM FEED
                   </div>
                   <h3 className="font-display text-3xl sm:text-4xl font-black uppercase tracking-tight text-[#0A0A0A]">
-                    FEATURED REELS ON {cms.profile.handle}
+                    LATEST ON {cms.profile.handle}
                   </h3>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => openAdminAt('reels')}
-                    className="inline-flex items-center gap-1.5 px-4 py-3 font-mono text-xs font-bold uppercase bg-white text-[#0A0A0A] border-[3px] border-[#0A0A0A] brutal-shadow-sm brutal-press whitespace-nowrap shrink-0"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>ADD / REORDER REELS</span>
-                  </button>
-
                   <a
                     href={cms.profile.instagramUrl}
                     target="_blank"
@@ -464,132 +440,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Sharp Filter Tabs */}
-              <div
-                role="group"
-                aria-label="Filter Instagram Reels"
-                className="flex items-center gap-2 overflow-x-auto pb-1"
-              >
-                {reelFilterOptions.map((option) => {
-                  const active = selectedReelFilter === option;
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      onClick={() => setSelectedReelFilter(option)}
-                      className={`px-3.5 py-2 font-mono text-xs font-bold uppercase border-2 border-[#0A0A0A] transition-colors whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-[#0A0A0A] text-[#CCFF00]'
-                          : 'bg-white text-[#0A0A0A] hover:bg-[#FFE500]'
-                      }`}
-                    >
-                      {option}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Bold Responsive Reels Grid */}
-              {filteredReels.length === 0 ? (
-                <div className="bg-white border-[3px] border-[#0A0A0A] brutal-shadow p-10 text-center space-y-4">
-                  <p className="font-display text-xl font-black uppercase">
-                    NO REELS IN “{selectedReelFilter}” YET
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedReelFilter('ALL')}
-                      className="px-4 py-2 font-mono text-xs font-bold uppercase bg-[#FFE500] border-2 border-[#0A0A0A]"
-                    >
-                      SHOW ALL REELS
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openAdminAt('reels')}
-                      className="px-4 py-2 font-mono text-xs font-bold uppercase bg-[#CCFF00] border-2 border-[#0A0A0A]"
-                    >
-                      ADD REEL URL →
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {filteredReels.map((reel, idx) => (
-                    <article
-                      key={reel.id}
-                      className="group bg-white border-[3px] border-[#0A0A0A] brutal-shadow brutal-press flex flex-col"
-                    >
-                      {/* Thumbnail Trigger — Opens Reel Viewer / Embedded Player */}
-                      <button
-                        type="button"
-                        onClick={() => setActiveReel(reel)}
-                        className="relative w-full aspect-[3/4] bg-[#0A0A0A] border-b-[3px] border-[#0A0A0A] overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#CCFF00]"
-                      >
-                        {reel.thumbnailUrl ? (
-                          <ResilientImage
-                            src={reel.thumbnailUrl}
-                            alt={reel.title}
-                            fallbackTitle={reel.title}
-                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-                          />
-                        ) : (
-                          <div className="w-full h-full p-5 bg-[#CCFF00] text-[#0A0A0A] flex flex-col justify-between">
-                            <span className="font-mono text-xs font-bold uppercase">
-                              {reel.category}
-                            </span>
-                            <div className="font-display text-2xl font-black uppercase leading-tight">
-                              {reel.title}
-                            </div>
-                            <span className="font-mono text-xs font-bold">{reel.viewsLabel}</span>
-                          </div>
-                        )}
-
-                        {/* Index Stamp Top-Left */}
-                        <div className="absolute top-3 left-3 px-2.5 py-1 bg-[#0A0A0A] text-[#CCFF00] font-mono text-xs font-bold border-2 border-[#0A0A0A] tabular-nums">
-                          {String(idx + 1).padStart(2, '0')}
-                        </div>
-
-                        {/* Play Button Bottom-Right */}
-                        <div
-                          aria-hidden="true"
-                          className="absolute bottom-3 right-3 w-11 h-11 bg-[#CCFF00] text-[#0A0A0A] border-[3px] border-[#0A0A0A] flex items-center justify-center"
-                        >
-                          <Play className="w-5 h-5 fill-current ml-0.5" />
-                        </div>
-                      </button>
-
-                      {/* Card Body */}
-                      <div className="p-4 flex flex-col flex-1 justify-between gap-4">
-                        <div className="space-y-2">
-                          <div className="font-mono text-[11px] font-bold uppercase text-[#1E40FF] truncate">
-                            {reel.category}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setActiveReel(reel)}
-                            className="text-left font-display text-base font-black uppercase tracking-tight text-[#0A0A0A] hover:text-[#1E40FF] leading-snug line-clamp-2"
-                          >
-                            {reel.title}
-                          </button>
-                        </div>
-
-                        <div className="pt-3 border-t-2 border-[#0A0A0A] flex items-center justify-between gap-2 font-mono text-[11px] font-bold">
-                          <span className="tabular-nums truncate">{reel.viewsLabel}</span>
-                          <a
-                            href={reel.instagramUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#0A0A0A] hover:text-[#FF4D00] uppercase whitespace-nowrap shrink-0"
-                          >
-                            <span>OPEN REEL</span>
-                            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                          </a>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
+              <ElfsightInstagramFeed />
             </div>
           </div>
         </section>
@@ -650,7 +501,7 @@ export default function App() {
                 </div>
 
                 {/* Direct Contact Block */}
-                <div className="p-5 bg-[#0A0A0A] text-[#F4F3EE] border-[3px] border-[#0A0A0A] brutal-shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-5 bg-[#0A0A0A] text-[#F4F3EE] border-[3px] border-[#0A0A0A] brutal-shadow-sm flex items-center justify-between gap-4">
                   <div>
                     <div className="font-mono text-[11px] font-bold uppercase text-[#CCFF00]">
                       DIRECT BUSINESS EMAIL
@@ -661,9 +512,6 @@ export default function App() {
                     >
                       {cms.profile.businessEmail}
                     </a>
-                  </div>
-                  <div className="font-mono text-xs text-white/75 tabular-nums shrink-0">
-                    {cms.profile.contactPhone}
                   </div>
                 </div>
               </div>
@@ -928,18 +776,13 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Reel Lightbox / Official Embed Modal */}
-      <ReelPlayerModal
-        reel={activeReel}
-        onClose={() => setActiveReel(null)}
-        onOpenAdminReels={() => openAdminAt('reels')}
-      />
-
       {/* Live Neo-Brutalist Admin Dashboard */}
       <AdminCmsDrawer
         open={adminOpen}
         initialTab={adminInitialTab}
         cms={cms}
+        adminToken={adminToken}
+        onAuthTokenChange={setAdminToken}
         onUpdateCms={setCms}
         onClose={() => setAdminOpen(false)}
       />

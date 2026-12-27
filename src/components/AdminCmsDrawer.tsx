@@ -4,6 +4,10 @@ import {
   ArrowUp,
   Check,
   Download,
+  Eye,
+  EyeOff,
+  Lock,
+  LogOut,
   Pencil,
   Plus,
   RefreshCw,
@@ -33,6 +37,8 @@ interface AdminCmsDrawerProps {
   open: boolean;
   initialTab: AdminTab;
   cms: CmsState;
+  adminToken: string | null;
+  onAuthTokenChange: (token: string | null) => void;
   onUpdateCms: (updater: (prev: CmsState) => CmsState) => void;
   onClose: () => void;
 }
@@ -94,11 +100,23 @@ export function AdminCmsDrawer({
   open,
   initialTab,
   cms,
+  adminToken,
+  onAuthTokenChange,
   onUpdateCms,
   onClose,
 }: AdminCmsDrawerProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [savedToast, setSavedToast] = useState<string | null>(null);
+
+  // Admin auth gate state (Bearer token lives in memory only via App.tsx)
+  const [authMode, setAuthMode] = useState<'loading' | 'setup' | 'login' | 'unavailable'>(
+    'loading'
+  );
+  const [passwordInput, setPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   // Live numeric metrics draft
   const [followersDraft, setFollowersDraft] = useState(String(cms.metrics.followers));
@@ -143,6 +161,42 @@ export function AdminCmsDrawer({
   useEffect(() => {
     if (!open) return;
     let active = true;
+    setAuthError(null);
+    setPasswordInput('');
+    setConfirmPasswordInput('');
+
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (adminToken) {
+      headers.Authorization = `Bearer ${adminToken}`;
+    }
+
+    fetch('/api/admin/auth/status', { headers })
+      .then(async (res) => {
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          return null;
+        }
+        return (await res.json()) as {
+          mode?: 'env' | 'claimed' | 'setup';
+          authenticated?: boolean;
+        };
+      })
+      .then((data) => {
+        if (!active) return;
+        if (!data) {
+          setAuthMode('unavailable');
+          return;
+        }
+        if (adminToken && !data.authenticated) {
+          onAuthTokenChange(null);
+        }
+        setAuthMode(data.mode === 'setup' ? 'setup' : 'login');
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthMode('unavailable');
+      });
+
     fetch('/api/instagram/status')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { connected?: boolean; emailAutomated?: boolean } | null) => {
@@ -165,7 +219,73 @@ export function AdminCmsDrawer({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKey);
     };
-  }, [open, onClose]);
+  }, [open, adminToken, onAuthTokenChange, onClose]);
+
+  const handleAuthSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!passwordInput.trim()) {
+      setAuthError('Enter your admin password.');
+      return;
+    }
+    if (authMode === 'setup') {
+      if (passwordInput.length < 8) {
+        setAuthError('Password must be at least 8 characters.');
+        return;
+      }
+      if (passwordInput !== confirmPasswordInput) {
+        setAuthError('Passwords do not match.');
+        return;
+      }
+    }
+
+    setAuthSubmitting(true);
+    setAuthError(null);
+    try {
+      const endpoint = authMode === 'setup' ? '/api/admin/auth/setup' : '/api/admin/auth/login';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ password: passwordInput }),
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setAuthMode('unavailable');
+        return;
+      }
+      const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
+      if (!res.ok || !data.ok || !data.token) {
+        if (res.status === 409 && authMode === 'setup') {
+          setAuthMode('login');
+        }
+        setAuthError(data.error || 'Authentication failed.');
+        return;
+      }
+      onAuthTokenChange(data.token);
+      setAuthMode('login');
+      setPasswordInput('');
+      setConfirmPasswordInput('');
+    } catch {
+      setAuthError('Unable to reach authentication server. Try again.');
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    const token = adminToken;
+    onAuthTokenChange(null);
+    setPasswordInput('');
+    setConfirmPasswordInput('');
+    setAuthError(null);
+    if (token) {
+      fetch('/api/admin/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {
+        // Ignore network errors on sign-out
+      });
+    }
+  };
 
   if (!open) return null;
 
@@ -201,7 +321,14 @@ export function AdminCmsDrawer({
     setSyncingIg(true);
     setSyncMessage(null);
     try {
-      const res = await fetch('/api/instagram/sync');
+      const res = await fetch('/api/instagram/sync', {
+        headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : {},
+      });
+      if (res.status === 401) {
+        onAuthTokenChange(null);
+        setSyncMessage('Session expired. Sign in again to sync Instagram.');
+        return;
+      }
       const data = (await res.json()) as {
         connected?: boolean;
         message?: string;
@@ -476,12 +603,22 @@ export function AdminCmsDrawer({
               LIVE CONTROL PANEL · NO CODE EDITS REQUIRED
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             {savedToast && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#CCFF00] text-[#0A0A0A] font-mono text-[11px] font-bold">
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 {savedToast}
               </span>
+            )}
+            {adminToken && (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 px-3 h-10 bg-white text-[#0A0A0A] border-2 border-[#0A0A0A] font-mono text-xs font-bold uppercase hover:bg-[#FFE500] transition-colors whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>SIGN OUT</span>
+              </button>
             )}
             <button
               type="button"
@@ -494,28 +631,149 @@ export function AdminCmsDrawer({
           </div>
         </div>
 
-        {/* Tab Bar */}
-        <div className="px-5 py-3 bg-[#FFE500] border-b-[3px] border-[#0A0A0A] overflow-x-auto">
-          <div role="tablist" aria-label="Admin tabs" className="inline-flex gap-2">
-            {TABS.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 font-mono text-xs font-bold uppercase border-2 border-[#0A0A0A] transition-colors whitespace-nowrap shrink-0 ${
-                    active ? 'bg-[#0A0A0A] text-[#CCFF00]' : 'bg-white text-[#0A0A0A]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+        {!adminToken ? (
+          <div className="flex-1 overflow-y-auto p-6 sm:p-8 flex items-center justify-center brutal-grid-bg">
+            <div className="w-full max-w-md bg-white border-[3px] border-[#0A0A0A] brutal-shadow-lg p-6 sm:p-7 space-y-5">
+              <div className="flex items-center gap-3 pb-4 border-b-[3px] border-[#0A0A0A]">
+                <div className="w-11 h-11 bg-[#CCFF00] border-[3px] border-[#0A0A0A] flex items-center justify-center shrink-0">
+                  <Lock className="w-5 h-5 text-[#0A0A0A]" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-xl font-black uppercase tracking-tight">
+                    {authMode === 'setup' ? 'SET ADMIN PASSWORD' : 'ADMIN LOGIN'}
+                  </h3>
+                  <p className="font-mono text-[11px] font-bold uppercase text-[#1E40FF]">
+                    {authMode === 'setup'
+                      ? 'FIRST-TIME SECURITY SETUP'
+                      : 'RESTRICTED CREATOR ACCESS'}
+                  </p>
+                </div>
+              </div>
+
+              {authMode === 'loading' ? (
+                <p className="font-mono text-xs font-bold uppercase text-[#0A0A0A]/70 py-6 text-center">
+                  CHECKING SECURITY STATUS...
+                </p>
+              ) : authMode === 'unavailable' ? (
+                <div className="space-y-3">
+                  <p className="text-sm font-medium text-[#0A0A0A]/85 leading-relaxed">
+                    Admin sign-in requires the server backend to verify passwords securely.
+                  </p>
+                  <p className="font-mono text-xs bg-[#FFE500] p-3 border-2 border-[#0A0A0A]">
+                    Set <strong>ADMIN_PASSWORD</strong> in your server environment variables and
+                    run the Node server to enable Admin Panel sign-in.
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleAuthSubmit} className="space-y-4">
+                  <p className="text-sm text-[#0A0A0A]/80 leading-relaxed">
+                    {authMode === 'setup'
+                      ? 'Create your admin password to lock the dashboard. You can also configure ADMIN_PASSWORD in Settings → Secrets for permanent persistence across deployments.'
+                      : 'Enter your admin password to manage live stats, categories, brand details, and collaboration enquiries.'}
+                  </p>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="admin-password-input"
+                      className="block font-mono text-xs font-bold uppercase"
+                    >
+                      {authMode === 'setup' ? 'New Admin Password' : 'Admin Password'}
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="admin-password-input"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete={authMode === 'setup' ? 'new-password' : 'current-password'}
+                        required
+                        placeholder="Enter password"
+                        value={passwordInput}
+                        onChange={(e) => setPasswordInput(e.target.value)}
+                        className="w-full pl-3.5 pr-11 py-3 text-sm bg-white text-[#0A0A0A] border-[3px] border-[#0A0A0A] outline-none focus:bg-[#CCFF00]/20"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#0A0A0A]/70 hover:text-[#0A0A0A]"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {authMode === 'setup' && (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="admin-password-confirm"
+                        className="block font-mono text-xs font-bold uppercase"
+                      >
+                        Confirm Password
+                      </label>
+                      <input
+                        id="admin-password-confirm"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        required
+                        placeholder="Re-enter password"
+                        value={confirmPasswordInput}
+                        onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                        className="w-full px-3.5 py-3 text-sm bg-white text-[#0A0A0A] border-[3px] border-[#0A0A0A] outline-none focus:bg-[#CCFF00]/20"
+                      />
+                    </div>
+                  )}
+
+                  {authError && (
+                    <p
+                      role="alert"
+                      className="px-3 py-2 bg-[#FF4D00] text-white font-mono text-xs font-bold border-2 border-[#0A0A0A]"
+                    >
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting}
+                    className="w-full px-6 py-3.5 font-display text-sm font-black uppercase tracking-wide bg-[#0A0A0A] text-[#CCFF00] hover:bg-[#1E40FF] hover:text-white border-[3px] border-[#0A0A0A] brutal-shadow-sm brutal-press disabled:opacity-60"
+                  >
+                    {authSubmitting
+                      ? 'VERIFYING...'
+                      : authMode === 'setup'
+                        ? 'SET PASSWORD & UNLOCK →'
+                        : 'UNLOCK ADMIN PANEL →'}
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <>
+            {/* Tab Bar */}
+            <div className="px-5 py-3 bg-[#FFE500] border-b-[3px] border-[#0A0A0A] overflow-x-auto">
+              <div role="tablist" aria-label="Admin tabs" className="inline-flex gap-2">
+                {TABS.map((tab) => {
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`px-3 py-1.5 font-mono text-xs font-bold uppercase border-2 border-[#0A0A0A] transition-colors whitespace-nowrap shrink-0 ${
+                        active ? 'bg-[#0A0A0A] text-[#CCFF00]' : 'bg-white text-[#0A0A0A]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
         {/* Panel Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
@@ -1103,29 +1361,14 @@ export function AdminCmsDrawer({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block font-mono text-xs font-bold uppercase">
-                    Contact Number
-                  </label>
-                  <input
-                    type="text"
-                    value={profileDraft.contactPhone}
-                    onChange={(e) =>
-                      setProfileDraft((p) => ({ ...p, contactPhone: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 text-sm bg-white border-2 border-[#0A0A0A]"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block font-mono text-xs font-bold uppercase">Location</label>
-                  <input
-                    type="text"
-                    value={profileDraft.location}
-                    onChange={(e) => setProfileDraft((p) => ({ ...p, location: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm bg-white border-2 border-[#0A0A0A]"
-                  />
-                </div>
+              <div className="space-y-1">
+                <label className="block font-mono text-xs font-bold uppercase">Location</label>
+                <input
+                  type="text"
+                  value={profileDraft.location}
+                  onChange={(e) => setProfileDraft((p) => ({ ...p, location: e.target.value }))}
+                  className="w-full px-3 py-2 text-sm bg-white border-2 border-[#0A0A0A]"
+                />
               </div>
 
               <button
@@ -1241,6 +1484,8 @@ export function AdminCmsDrawer({
             <span>RESET</span>
           </button>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

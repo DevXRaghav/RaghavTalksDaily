@@ -252,8 +252,8 @@ export const DEFAULT_CMS_STATE: CmsState = {
     heroImage: '/assets/aistudio/image_27d6d345.png',
     instagramUrl: 'https://www.instagram.com/raghavtalksdaily/',
     youtubeUrl: 'https://www.youtube.com/@raghavtalksdaily',
-    businessEmail: 'sharmaraghav1311@gmail.com',
-    contactPhone: '+91 98100 00000',
+    businessEmail: 'Raghavtalksdaily@gmail.com',
+    contactPhone: '',
     location: 'INDIA · GLOBAL REACH',
   },
   metrics: {
@@ -403,6 +403,13 @@ export function sanitizeCmsPayload(parsed: Partial<CmsState>): CmsState {
       : mergedProfile.heroImage;
   mergedProfile.heroImage =
     sanitizeThumbnailUrl(migratedHero) || DEFAULT_CMS_STATE.profile.heroImage;
+  if (
+    !mergedProfile.businessEmail ||
+    mergedProfile.businessEmail.trim().toLowerCase() === 'sharmaraghav1311@gmail.com'
+  ) {
+    mergedProfile.businessEmail = DEFAULT_CMS_STATE.profile.businessEmail;
+  }
+  mergedProfile.contactPhone = '';
 
   const rawMetrics = parsed.metrics || ({} as Partial<LiveMetrics>);
   const safeMetrics: LiveMetrics = {

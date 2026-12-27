@@ -257,7 +257,7 @@ export function ContentDiagram({
             onClick={() => onSelectCategoryFilter(activeCategory.name)}
             className="w-full inline-flex items-center justify-between gap-3 px-5 py-3.5 text-xs sm:text-sm font-display font-extrabold uppercase tracking-wide bg-white text-[#0A0A0A] border-[3px] border-[#0A0A0A] brutal-shadow-sm brutal-press whitespace-nowrap"
           >
-            <span className="truncate">FILTER REELS: {activeCategory.name}</span>
+            <span className="truncate">WATCH LIVE FEED: {activeCategory.name}</span>
             <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
           </button>
         </div>

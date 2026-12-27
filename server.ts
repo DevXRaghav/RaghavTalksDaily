@@ -1,5 +1,6 @@
 import 'dotenv/config';
-import express from 'express';
+import crypto from 'crypto';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -70,9 +71,218 @@ function cleanMultilineField(val: unknown, maxLen: number): string {
   return val.trim().slice(0, maxLen);
 }
 
+interface StoredPasswordHash {
+  salt: string;
+  hash: string;
+}
+
+const SESSION_TTL_MS = 4 * 60 * 60 * 1000;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_LOGIN_ATTEMPTS = 10;
+
+const sessionSigningSecret =
+  process.env.ADMIN_SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+let claimedAdminHash: StoredPasswordHash | null = null;
+const activeAdminSessions = new Map<string, number>();
+const loginAttemptsByIp = new Map<string, { count: number; resetAt: number }>();
+
+function hashPasswordScrypt(password: string): StoredPasswordHash {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return { salt, hash: derived };
+}
+
+function verifyPasswordScrypt(password: string, stored: StoredPasswordHash): boolean {
+  const candidate = crypto.scryptSync(password, stored.salt, 64);
+  const expected = Buffer.from(stored.hash, 'hex');
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
+
+function verifyConstantTimeString(input: string, expected: string): boolean {
+  const salt = crypto.randomBytes(16);
+  const a = crypto.scryptSync(input, salt, 32);
+  const b = crypto.scryptSync(expected, salt, 32);
+  return crypto.timingSafeEqual(a, b);
+}
+
+function issueAdminSessionToken(): string {
+  const now = Date.now();
+  for (const [key, exp] of activeAdminSessions.entries()) {
+    if (exp <= now) activeAdminSessions.delete(key);
+  }
+  const nonce = crypto.randomBytes(32).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', sessionSigningSecret)
+    .update(nonce)
+    .digest('base64url');
+  const token = `${nonce}.${sig}`;
+  activeAdminSessions.set(token, now + SESSION_TTL_MS);
+  return token;
+}
+
+function extractBearerToken(req: Request): string | null {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  return token || null;
+}
+
+function isValidAdminToken(token: string | null): boolean {
+  if (!token) return false;
+  const dotIdx = token.indexOf('.');
+  if (dotIdx <= 0) return false;
+  const nonce = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  const expectedSig = crypto
+    .createHmac('sha256', sessionSigningSecret)
+    .update(nonce)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return false;
+  }
+  const expiresAt = activeAdminSessions.get(token);
+  if (!expiresAt || expiresAt <= Date.now()) {
+    activeAdminSessions.delete(token);
+    return false;
+  }
+  return true;
+}
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = loginAttemptsByIp.get(ip);
+  if (!entry || entry.resetAt <= now) return false;
+  return entry.count >= MAX_LOGIN_ATTEMPTS;
+}
+
+function recordFailedLogin(ip: string): void {
+  const now = Date.now();
+  const entry = loginAttemptsByIp.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    loginAttemptsByIp.set(ip, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+function clearFailedLogins(ip: string): void {
+  loginAttemptsByIp.delete(ip);
+}
+
+function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
+  const token = extractBearerToken(req);
+  if (!isValidAdminToken(token)) {
+    res.status(401).json({ ok: false, error: 'Admin sign-in required.' });
+    return;
+  }
+  next();
+}
+
 async function createServer() {
   const app = express();
   app.use(express.json({ limit: '128kb' }));
+
+  // Admin auth status check (never exposes credentials or hashes)
+  app.get('/api/admin/auth/status', (req, res) => {
+    const envPassword = process.env.ADMIN_PASSWORD?.trim();
+    const mode = envPassword ? 'env' : claimedAdminHash ? 'claimed' : 'setup';
+    const token = extractBearerToken(req);
+    res.json({
+      mode,
+      configured: mode !== 'setup',
+      authenticated: isValidAdminToken(token),
+    });
+  });
+
+  // One-time first-run admin password claim (locked once claimed or whenever ADMIN_PASSWORD env is set)
+  app.post('/api/admin/auth/setup', (req, res) => {
+    if (process.env.ADMIN_PASSWORD?.trim() || claimedAdminHash) {
+      res.status(409).json({
+        ok: false,
+        error: 'Admin password is already configured. Please sign in.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (password.length < 8 || password.length > 128) {
+      res.status(400).json({
+        ok: false,
+        error: 'Password must be between 8 and 128 characters.',
+      });
+      return;
+    }
+
+    claimedAdminHash = hashPasswordScrypt(password);
+    const token = issueAdminSessionToken();
+    res.status(201).json({ ok: true, token, mode: 'claimed' });
+  });
+
+  // Server-side admin password login
+  app.post('/api/admin/auth/login', (req, res) => {
+    const ip = getClientIp(req);
+    if (isRateLimited(ip)) {
+      res.status(429).json({
+        ok: false,
+        error: 'Too many failed sign-in attempts. Try again in 15 minutes.',
+      });
+      return;
+    }
+
+    const envPassword = process.env.ADMIN_PASSWORD?.trim();
+    if (!envPassword && !claimedAdminHash) {
+      res.status(409).json({
+        ok: false,
+        error: 'Admin password has not been set yet. Complete first-time setup first.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!password || password.length > 128) {
+      res.status(400).json({ ok: false, error: 'Enter your admin password.' });
+      return;
+    }
+
+    // Configured ADMIN_PASSWORD env always takes precedence over any claimed fallback hash
+    const verified = envPassword
+      ? verifyConstantTimeString(password, envPassword)
+      : claimedAdminHash
+        ? verifyPasswordScrypt(password, claimedAdminHash)
+        : false;
+
+    if (!verified) {
+      recordFailedLogin(ip);
+      res.status(401).json({ ok: false, error: 'Incorrect password.' });
+      return;
+    }
+
+    clearFailedLogins(ip);
+    const token = issueAdminSessionToken();
+    res.json({ ok: true, token });
+  });
+
+  // Revoke current admin session token
+  app.post('/api/admin/auth/logout', (req, res) => {
+    const token = extractBearerToken(req);
+    if (token) {
+      activeAdminSessions.delete(token);
+    }
+    res.json({ ok: true });
+  });
 
   // Status check for server-side integrations (booleans only, never exposes secrets)
   app.get('/api/instagram/status', (_req, res) => {
@@ -85,8 +295,8 @@ async function createServer() {
     });
   });
 
-  // Official Instagram Graph API sync (server-side Bearer token)
-  app.get('/api/instagram/sync', async (_req, res) => {
+  // Official Instagram Graph API sync (protected by admin Bearer session)
+  app.get('/api/instagram/sync', requireAdminAuth, async (_req, res) => {
     const token = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
     if (!token) {
       res.status(200).json({
@@ -198,7 +408,7 @@ async function createServer() {
     }
 
     const recipientEmail =
-      cleanTextField(process.env.ENQUIRY_TO_EMAIL, 160) || 'sharmaraghav1311@gmail.com';
+      cleanTextField(process.env.ENQUIRY_TO_EMAIL, 160) || 'Raghavtalksdaily@gmail.com';
     const resendKey = process.env.RESEND_API_KEY?.trim();
 
     if (resendKey) {
