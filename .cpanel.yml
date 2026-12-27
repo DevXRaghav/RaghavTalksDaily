@@ -2,6 +2,7 @@
 deployment:
   tasks:
     - export DEPLOYPATH=$HOME/public_html/
+    - /bin/rm -rf $DEPLOYPATH/assets $DEPLOYPATH/src
     - /bin/cp -f deploy/index.html $DEPLOYPATH
     - /bin/cp -f deploy/.htaccess $DEPLOYPATH
     - /bin/cp -Rf deploy/assets $DEPLOYPATH
