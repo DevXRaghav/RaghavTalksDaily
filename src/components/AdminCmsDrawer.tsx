@@ -31,12 +31,6 @@ import {
   type InstagramReelItem,
 } from '../data/cmsStore';
 
-import {
-  hasLocalAdminPassword,
-  setupLocalAdminPassword,
-  verifyLocalAdminPassword,
-} from '../utils/localAdminAuth';
-
 export type AdminTab = 'stats' | 'reels' | 'categories' | 'contact' | 'enquiries';
 
 interface AdminCmsDrawerProps {
@@ -114,15 +108,14 @@ export function AdminCmsDrawer({
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [savedToast, setSavedToast] = useState<string | null>(null);
 
-  // Admin auth gate state (session token lives in memory only via App.tsx)
-  const [authBackend, setAuthBackend] = useState<'server' | 'static'>('server');
-  const [authMode, setAuthMode] = useState<'loading' | 'setup' | 'login'>('loading');
+  // Admin login state (Bearer session token lives in memory only via App.tsx)
+  const [serverAuthReady, setServerAuthReady] = useState<'checking' | 'ready' | 'unconfigured'>(
+    'checking'
+  );
   const [passwordInput, setPasswordInput] = useState('');
-  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [failedLocalAttempts, setFailedLocalAttempts] = useState(0);
 
   // Live numeric metrics draft
   const [followersDraft, setFollowersDraft] = useState(String(cms.metrics.followers));
@@ -169,10 +162,9 @@ export function AdminCmsDrawer({
     let active = true;
     setAuthError(null);
     setPasswordInput('');
-    setConfirmPasswordInput('');
 
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (adminToken && !adminToken.startsWith('local:')) {
+    if (adminToken) {
       headers.Authorization = `Bearer ${adminToken}`;
     }
 
@@ -182,29 +174,23 @@ export function AdminCmsDrawer({
         if (!res.ok || !contentType.includes('application/json')) {
           return null;
         }
-        return (await res.json()) as {
-          mode?: 'env' | 'claimed' | 'setup';
-          authenticated?: boolean;
-        };
+        return (await res.json()) as { configured?: boolean; authenticated?: boolean };
       })
       .then((data) => {
         if (!active) return;
-        if (!data) {
-          // Static hosting (e.g. cPanel without Node backend): use Web Crypto PBKDF2 local lock
-          setAuthBackend('static');
-          setAuthMode(hasLocalAdminPassword() ? 'login' : 'setup');
+        if (!data || !data.configured) {
+          setServerAuthReady('unconfigured');
+          if (adminToken) onAuthTokenChange(null);
           return;
         }
-        setAuthBackend('server');
-        if (adminToken && !adminToken.startsWith('local:') && !data.authenticated) {
+        if (adminToken && !data.authenticated) {
           onAuthTokenChange(null);
         }
-        setAuthMode(data.mode === 'setup' ? 'setup' : 'login');
+        setServerAuthReady('ready');
       })
       .catch(() => {
         if (!active) return;
-        setAuthBackend('static');
-        setAuthMode(hasLocalAdminPassword() ? 'login' : 'setup');
+        setServerAuthReady('unconfigured');
       });
 
     fetch('/api/instagram/status')
@@ -237,76 +223,33 @@ export function AdminCmsDrawer({
       setAuthError('Enter your admin password.');
       return;
     }
-    if (authMode === 'setup') {
-      if (passwordInput.length < 8) {
-        setAuthError('Password must be at least 8 characters.');
-        return;
-      }
-      if (passwordInput !== confirmPasswordInput) {
-        setAuthError('Passwords do not match.');
-        return;
-      }
-    }
 
     setAuthSubmitting(true);
     setAuthError(null);
     try {
-      if (authBackend === 'static') {
-        if (authMode === 'setup') {
-          const localToken = await setupLocalAdminPassword(passwordInput);
-          onAuthTokenChange(localToken);
-          setAuthMode('login');
-          setFailedLocalAttempts(0);
-          setPasswordInput('');
-          setConfirmPasswordInput('');
-          return;
-        }
-        if (failedLocalAttempts >= 5) {
-          setAuthError('Too many failed attempts. Refresh the page and try again.');
-          return;
-        }
-        const localToken = await verifyLocalAdminPassword(passwordInput);
-        if (!localToken) {
-          setFailedLocalAttempts((n) => n + 1);
-          setAuthError('Incorrect password.');
-          return;
-        }
-        onAuthTokenChange(localToken);
-        setFailedLocalAttempts(0);
-        setPasswordInput('');
-        setConfirmPasswordInput('');
-        return;
-      }
-
-      const endpoint = authMode === 'setup' ? '/api/admin/auth/setup' : '/api/admin/auth/login';
-      const res = await fetch(endpoint, {
+      const res = await fetch('/api/admin/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ password: passwordInput }),
       });
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
-        // Fallback smoothly if server API is unavailable
-        setAuthBackend('static');
-        const nextMode = hasLocalAdminPassword() ? 'login' : 'setup';
-        setAuthMode(nextMode);
-        setAuthError('Switched to static hosting mode. Please submit again.');
+        setServerAuthReady('unconfigured');
+        setAuthError(
+          'Admin login requires the Node server with ADMIN_PASSWORD set in environment variables.'
+        );
         return;
       }
       const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
       if (!res.ok || !data.ok || !data.token) {
-        if (res.status === 409 && authMode === 'setup') {
-          setAuthMode('login');
-        }
-        setAuthError(data.error || 'Authentication failed.');
+        setAuthError(data.error || 'Incorrect password.');
         return;
       }
       onAuthTokenChange(data.token);
-      setAuthMode('login');
+      setServerAuthReady('ready');
       setPasswordInput('');
-      setConfirmPasswordInput('');
     } catch {
-      setAuthError('Authentication failed. Please try again.');
+      setAuthError('Unable to reach authentication server.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -316,9 +259,8 @@ export function AdminCmsDrawer({
     const token = adminToken;
     onAuthTokenChange(null);
     setPasswordInput('');
-    setConfirmPasswordInput('');
     setAuthError(null);
-    if (token && !token.startsWith('local:')) {
+    if (token) {
       fetch('/api/admin/auth/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -681,42 +623,44 @@ export function AdminCmsDrawer({
                 </div>
                 <div>
                   <h3 className="font-display text-xl font-black uppercase tracking-tight">
-                    {authMode === 'setup' ? 'SET ADMIN PASSWORD' : 'ADMIN LOGIN'}
+                    ADMIN LOGIN
                   </h3>
                   <p className="font-mono text-[11px] font-bold uppercase text-[#1E40FF]">
-                    {authMode === 'setup'
-                      ? 'FIRST-TIME SECURITY SETUP'
-                      : 'RESTRICTED CREATOR ACCESS'}
+                    RESTRICTED CREATOR ACCESS
                   </p>
                 </div>
               </div>
 
-              {authMode === 'loading' ? (
+              {serverAuthReady === 'checking' ? (
                 <p className="font-mono text-xs font-bold uppercase text-[#0A0A0A]/70 py-6 text-center">
                   CHECKING SECURITY STATUS...
                 </p>
               ) : (
                 <form onSubmit={handleAuthSubmit} className="space-y-4">
                   <p className="text-sm text-[#0A0A0A]/80 leading-relaxed">
-                    {authMode === 'setup'
-                      ? authBackend === 'static'
-                        ? 'Create your admin password to lock the dashboard on this browser. Your password is stored only as a salted PBKDF2 hash.'
-                        : 'Create your admin password to lock the dashboard. You can also configure ADMIN_PASSWORD in Settings → Secrets for permanent persistence across deployments.'
-                      : 'Enter your admin password to manage live stats, categories, brand details, and collaboration enquiries.'}
+                    Enter the admin password to manage live stats, categories, brand details, and
+                    collaboration enquiries.
                   </p>
+
+                  {serverAuthReady === 'unconfigured' && (
+                    <p className="font-mono text-xs bg-[#FFE500] p-3 border-2 border-[#0A0A0A]">
+                      Server secret not configured yet. Add <strong>ADMIN_PASSWORD</strong> in
+                      Settings → Secrets (or your Node server environment) to unlock sign-in.
+                    </p>
+                  )}
 
                   <div className="space-y-1.5">
                     <label
                       htmlFor="admin-password-input"
                       className="block font-mono text-xs font-bold uppercase"
                     >
-                      {authMode === 'setup' ? 'New Admin Password' : 'Admin Password'}
+                      Admin Password
                     </label>
                     <div className="relative">
                       <input
                         id="admin-password-input"
                         type={showPassword ? 'text' : 'password'}
-                        autoComplete={authMode === 'setup' ? 'new-password' : 'current-password'}
+                        autoComplete="current-password"
                         required
                         placeholder="Enter password"
                         value={passwordInput}
@@ -738,27 +682,6 @@ export function AdminCmsDrawer({
                     </div>
                   </div>
 
-                  {authMode === 'setup' && (
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="admin-password-confirm"
-                        className="block font-mono text-xs font-bold uppercase"
-                      >
-                        Confirm Password
-                      </label>
-                      <input
-                        id="admin-password-confirm"
-                        type={showPassword ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        required
-                        placeholder="Re-enter password"
-                        value={confirmPasswordInput}
-                        onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                        className="w-full px-3.5 py-3 text-sm bg-white text-[#0A0A0A] border-[3px] border-[#0A0A0A] outline-none focus:bg-[#CCFF00]/20"
-                      />
-                    </div>
-                  )}
-
                   {authError && (
                     <p
                       role="alert"
@@ -773,11 +696,7 @@ export function AdminCmsDrawer({
                     disabled={authSubmitting}
                     className="w-full px-6 py-3.5 font-display text-sm font-black uppercase tracking-wide bg-[#0A0A0A] text-[#CCFF00] hover:bg-[#1E40FF] hover:text-white border-[3px] border-[#0A0A0A] brutal-shadow-sm brutal-press disabled:opacity-60"
                   >
-                    {authSubmitting
-                      ? 'VERIFYING...'
-                      : authMode === 'setup'
-                        ? 'SET PASSWORD & UNLOCK →'
-                        : 'UNLOCK ADMIN PANEL →'}
+                    {authSubmitting ? 'VERIFYING...' : 'UNLOCK ADMIN PANEL →'}
                   </button>
                 </form>
               )}

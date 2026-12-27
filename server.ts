@@ -71,33 +71,14 @@ function cleanMultilineField(val: unknown, maxLen: number): string {
   return val.trim().slice(0, maxLen);
 }
 
-interface StoredPasswordHash {
-  salt: string;
-  hash: string;
-}
-
 const SESSION_TTL_MS = 4 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_LOGIN_ATTEMPTS = 10;
 
 const sessionSigningSecret =
   process.env.ADMIN_SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
-let claimedAdminHash: StoredPasswordHash | null = null;
 const activeAdminSessions = new Map<string, number>();
 const loginAttemptsByIp = new Map<string, { count: number; resetAt: number }>();
-
-function hashPasswordScrypt(password: string): StoredPasswordHash {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return { salt, hash: derived };
-}
-
-function verifyPasswordScrypt(password: string, stored: StoredPasswordHash): boolean {
-  const candidate = crypto.scryptSync(password, stored.salt, 64);
-  const expected = Buffer.from(stored.hash, 'hex');
-  if (candidate.length !== expected.length) return false;
-  return crypto.timingSafeEqual(candidate, expected);
-}
 
 function verifyConstantTimeString(input: string, expected: string): boolean {
   const salt = crypto.randomBytes(16);
@@ -193,44 +174,17 @@ async function createServer() {
   const app = express();
   app.use(express.json({ limit: '128kb' }));
 
-  // Admin auth status check (never exposes credentials or hashes)
+  // Admin auth status check (login-only; password creation/changes are disabled)
   app.get('/api/admin/auth/status', (req, res) => {
-    const envPassword = process.env.ADMIN_PASSWORD?.trim();
-    const mode = envPassword ? 'env' : claimedAdminHash ? 'claimed' : 'setup';
+    const configured = Boolean(process.env.ADMIN_PASSWORD?.trim());
     const token = extractBearerToken(req);
     res.json({
-      mode,
-      configured: mode !== 'setup',
+      configured,
       authenticated: isValidAdminToken(token),
     });
   });
 
-  // One-time first-run admin password claim (locked once claimed or whenever ADMIN_PASSWORD env is set)
-  app.post('/api/admin/auth/setup', (req, res) => {
-    if (process.env.ADMIN_PASSWORD?.trim() || claimedAdminHash) {
-      res.status(409).json({
-        ok: false,
-        error: 'Admin password is already configured. Please sign in.',
-      });
-      return;
-    }
-
-    const body = (req.body || {}) as Record<string, unknown>;
-    const password = typeof body.password === 'string' ? body.password : '';
-    if (password.length < 8 || password.length > 128) {
-      res.status(400).json({
-        ok: false,
-        error: 'Password must be between 8 and 128 characters.',
-      });
-      return;
-    }
-
-    claimedAdminHash = hashPasswordScrypt(password);
-    const token = issueAdminSessionToken();
-    res.status(201).json({ ok: true, token, mode: 'claimed' });
-  });
-
-  // Server-side admin password login
+  // Server-side admin password login (verifies strictly against process.env.ADMIN_PASSWORD)
   app.post('/api/admin/auth/login', (req, res) => {
     const ip = getClientIp(req);
     if (isRateLimited(ip)) {
@@ -242,10 +196,10 @@ async function createServer() {
     }
 
     const envPassword = process.env.ADMIN_PASSWORD?.trim();
-    if (!envPassword && !claimedAdminHash) {
-      res.status(409).json({
+    if (!envPassword) {
+      res.status(503).json({
         ok: false,
-        error: 'Admin password has not been set yet. Complete first-time setup first.',
+        error: 'Admin password is not configured on the server. Set ADMIN_PASSWORD in Settings → Secrets.',
       });
       return;
     }
@@ -257,14 +211,7 @@ async function createServer() {
       return;
     }
 
-    // Configured ADMIN_PASSWORD env always takes precedence over any claimed fallback hash
-    const verified = envPassword
-      ? verifyConstantTimeString(password, envPassword)
-      : claimedAdminHash
-        ? verifyPasswordScrypt(password, claimedAdminHash)
-        : false;
-
-    if (!verified) {
+    if (!verifyConstantTimeString(password, envPassword)) {
       recordFailedLogin(ip);
       res.status(401).json({ ok: false, error: 'Incorrect password.' });
       return;
