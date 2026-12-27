@@ -3,8 +3,6 @@ import { ArrowRight, Menu, X } from 'lucide-react';
 
 interface HeaderProps {
   brandName: string;
-  enquiryCount: number;
-  onOpenAdmin: () => void;
 }
 
 const NAV_LINKS = [
@@ -13,7 +11,7 @@ const NAV_LINKS = [
   { label: '03. Collaborate', href: '#collaborate' },
 ];
 
-export function Header({ brandName, enquiryCount, onOpenAdmin }: HeaderProps) {
+export function Header({ brandName }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -27,7 +25,7 @@ export function Header({ brandName, enquiryCount, onOpenAdmin }: HeaderProps) {
           {brandName}
         </a>
 
-        {/* Zone 2: 4 clean single-line nav links */}
+        {/* Zone 2: 3 clean single-line nav links */}
         <nav
           aria-label="Primary navigation"
           className="hidden md:flex items-center gap-7 font-mono text-xs font-bold uppercase tracking-wide text-[#0A0A0A]"
@@ -41,13 +39,6 @@ export function Header({ brandName, enquiryCount, onOpenAdmin }: HeaderProps) {
               {link.label}
             </a>
           ))}
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className="py-1 hover:underline decoration-[3px] underline-offset-4 decoration-[#FF4D00] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40FF]"
-          >
-            {enquiryCount > 0 ? `Admin (${enquiryCount})` : 'Admin'}
-          </button>
         </nav>
 
         {/* Zone 3: 1 primary CTA + mobile toggle */}
@@ -86,16 +77,6 @@ export function Header({ brandName, enquiryCount, onOpenAdmin }: HeaderProps) {
                 {link.label}
               </a>
             ))}
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenAdmin();
-              }}
-              className="py-3 text-left font-mono text-sm font-bold uppercase text-[#0A0A0A] border-b-2 border-[#0A0A0A]/20"
-            >
-              {enquiryCount > 0 ? `Admin Dashboard (${enquiryCount})` : 'Admin Dashboard'}
-            </button>
             <a
               href="#collaborate"
               onClick={() => setMobileMenuOpen(false)}
