@@ -3,4 +3,4 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/raghavta/public_html/
     - /bin/mkdir -p $DEPLOYPATH
-    - /bin/cp -R dist/. $DEPLOYPATH
+    - /bin/cp -R deploy/. $DEPLOYPATH

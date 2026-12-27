@@ -25,6 +25,13 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          // Mirror production build into deploy/ so cPanel Git deployment can
+          // copy prebuilt static files directly without needing GitHub Actions.
+          const deployDir = path.resolve(__dirname, 'deploy');
+          if (fs.existsSync(distDir)) {
+            fs.rmSync(deployDir, {recursive: true, force: true});
+            fs.cpSync(distDir, deployDir, {recursive: true, force: true});
+          }
         },
       },
     ],
