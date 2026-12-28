@@ -34,7 +34,7 @@ export default defineConfig(() => {
             const aistudioDir = path.resolve(deployDir, 'assets', 'aistudio');
             if (fs.existsSync(aistudioDir)) {
               for (const entry of fs.readdirSync(aistudioDir)) {
-                if (entry !== 'image_27d6d345.png') {
+                if (entry !== 'image_f8db5afc.png') {
                   fs.rmSync(path.resolve(aistudioDir, entry), {recursive: true, force: true});
                 }
               }

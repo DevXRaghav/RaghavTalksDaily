@@ -248,8 +248,8 @@ export const DEFAULT_CMS_STATE: CmsState = {
     tagline: 'Business. Money. Luxury. Lifestyle. Everything Trending.',
     subBanner: 'BUSINESS. MONEY. LIFESTYLE. EVERYTHING THAT MOVES THE WORLD.',
     intro:
-      "I'm Raghav Sharma, a digital content creator exploring business, entrepreneurship, wealth, luxury lifestyles, automobiles, entertainment and trending stories.",
-    heroImage: '/assets/aistudio/image_27d6d345.png',
+      "Official website of Raghav Sharma — the Indian digital creator behind Raghav Talks Daily (@raghavtalksdaily), breaking down Indian business stories, entrepreneurship, wealth, luxury lifestyle facts, technology, automobiles, and trending news.",
+    heroImage: '/assets/aistudio/image_f8db5afc.png',
     instagramUrl: 'https://www.instagram.com/raghavtalksdaily/',
     youtubeUrl: 'https://www.youtube.com/@raghavtalksdaily',
     businessEmail: 'Raghavtalksdaily@gmail.com',

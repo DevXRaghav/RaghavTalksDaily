@@ -5,5 +5,7 @@ deployment:
     - /bin/rm -rf $DEPLOYPATH/assets $DEPLOYPATH/src
     - /bin/cp -f deploy/index.html $DEPLOYPATH
     - /bin/cp -f deploy/.htaccess $DEPLOYPATH
+    - /bin/cp -f deploy/robots.txt $DEPLOYPATH
+    - /bin/cp -f deploy/sitemap.xml $DEPLOYPATH
     - /bin/cp -Rf deploy/assets $DEPLOYPATH
     - /bin/cp -Rf deploy/src $DEPLOYPATH

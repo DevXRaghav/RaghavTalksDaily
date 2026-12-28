@@ -7,6 +7,8 @@ interface ResilientImageProps {
   className?: string;
   fallbackTitle?: string;
   priority?: boolean;
+  width?: number;
+  height?: number;
 }
 
 export function ResilientImage({
@@ -15,6 +17,8 @@ export function ResilientImage({
   className = '',
   fallbackTitle = 'RAGHAV TALKS DAILY',
   priority = false,
+  width,
+  height,
 }: ResilientImageProps) {
   const [hasError, setHasError] = useState(false);
 
@@ -39,8 +43,12 @@ export function ResilientImage({
     <img
       src={src}
       alt={alt}
+      width={width}
+      height={height}
       referrerPolicy="no-referrer"
       loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+      fetchPriority={priority ? 'high' : 'auto'}
       onError={() => setHasError(true)}
       className={className}
     />
