@@ -1,11 +1,46 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowDown, ArrowRight } from 'lucide-react';
 import type { ContentCategory } from '../data/cmsStore';
 
 interface ContentDiagramProps {
   handle: string;
   categories: ContentCategory[];
   onSelectCategoryFilter: (categoryName: string) => void;
+}
+
+const ACCENT_SURFACE_CLASSES: Record<string, string> = {
+  '#CCFF00': 'bg-[#CCFF00] text-[#0A0A0A]',
+  '#1E40FF': 'bg-[#1E40FF] text-white',
+  '#FFE500': 'bg-[#FFE500] text-[#0A0A0A]',
+  '#FF4D00': 'bg-[#FF4D00] text-white',
+  '#FFFFFF': 'bg-[#FFFFFF] text-[#0A0A0A]',
+  '#0A0A0A': 'bg-[#0A0A0A] text-[#CCFF00]',
+};
+
+const MOBILE_ACTIVE_NODE_CLASSES: Record<string, string> = {
+  '#CCFF00': 'bg-[#CCFF00] text-[#0A0A0A]',
+  '#1E40FF': 'bg-[#1E40FF] text-white',
+  '#FFE500': 'bg-[#FFE500] text-[#0A0A0A]',
+  '#FF4D00': 'bg-[#FF4D00] text-white',
+  '#FFFFFF': 'bg-[#F4F3EE] text-[#0A0A0A]',
+  '#0A0A0A': 'bg-[#0A0A0A] text-[#CCFF00]',
+};
+
+const ACTIVE_DOT_CLASSES: Record<string, string> = {
+  '#CCFF00': 'bg-[#0A0A0A]',
+  '#1E40FF': 'bg-[#CCFF00]',
+  '#FFE500': 'bg-[#0A0A0A]',
+  '#FF4D00': 'bg-[#CCFF00]',
+  '#FFFFFF': 'bg-[#FF4D00]',
+  '#0A0A0A': 'bg-[#CCFF00]',
+};
+
+function getSignalBars(sharePercent: number): number {
+  if (sharePercent >= 22) return 5;
+  if (sharePercent >= 18) return 4;
+  if (sharePercent >= 14) return 3;
+  if (sharePercent >= 11) return 2;
+  return 1;
 }
 
 export function ContentDiagram({
@@ -22,7 +57,7 @@ export function ContentDiagram({
 
   if (!activeCategory) return null;
 
-  // Coordinates for an architectural 6-node Neo-Brutalist circuit diagram (viewBox 640 x 380)
+  // Coordinates for the desktop 6-node Neo-Brutalist circuit diagram (viewBox 640 x 380)
   const center = { x: 320, y: 190 };
   const slots = [
     { x: 112, y: 66 },
@@ -38,17 +73,142 @@ export function ContentDiagram({
     return { cat, x: slot.x, y: slot.y };
   });
 
+  const spotlightSurfaceClass =
+    ACCENT_SURFACE_CLASSES[activeCategory.accentBg] ?? 'bg-[#CCFF00] text-[#0A0A0A]';
+
   return (
     <div className="bg-white border-[3px] border-[#0A0A0A] brutal-shadow">
       <div className="grid grid-cols-1 lg:grid-cols-12">
-        {/* Left: Neo-Brutalist Geometric Node Blueprint */}
-        <div className="lg:col-span-7 brutal-grid-bg p-5 sm:p-8 border-b-[3px] lg:border-b-0 lg:border-r-[3px] border-[#0A0A0A] flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-4 pb-4 border-b-2 border-[#0A0A0A] text-xs font-mono font-bold uppercase tracking-wider">
+        {/* Left: Neo-Brutalist Content Signal Map */}
+        <div className="lg:col-span-7 brutal-grid-bg p-4 sm:p-8 border-b-[3px] lg:border-b-0 lg:border-r-[3px] border-[#0A0A0A] flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-4 pb-3 sm:pb-4 border-b-2 border-[#0A0A0A] text-xs font-mono font-bold uppercase tracking-wider">
             <span>CONTENT SIGNAL MAP</span>
-            <span>CLICK ANY NODE</span>
+            <span className="md:hidden text-[#1E40FF]">TAP ANY CHANNEL</span>
+            <span className="hidden md:inline">CLICK ANY NODE</span>
           </div>
 
-          <div className="my-4 w-full">
+          {/* ==============================================================
+              MOBILE CREATIVE VIEW (< md): Vertical Broadcast Signal Patchboard
+              Built specifically for effortless phone legibility & tactile fun
+             ============================================================== */}
+          <div className="md:hidden pt-4 pb-1">
+            {/* Brand Broadcast Core Node */}
+            <div className="bg-[#CCFF00] text-[#0A0A0A] border-[3px] border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-display text-base font-black uppercase tracking-tight leading-none">
+                  RAGHAV TALKS DAILY
+                </div>
+                <div className="font-mono text-[11px] font-bold uppercase mt-1 opacity-85 truncate">
+                  {handle}
+                </div>
+              </div>
+              <div className="shrink-0 bg-[#0A0A0A] text-[#CCFF00] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider">
+                {activeCategory.shortCode}
+              </div>
+            </div>
+
+            {/* Vertical Architectural Circuit Trunk & Horizontal Distribution Bus */}
+            <div aria-hidden="true" className="flex flex-col items-center">
+              <div className="relative w-[3px] h-5 bg-[#0A0A0A]">
+                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-[#FF4D00] border-2 border-[#0A0A0A]" />
+              </div>
+              <div className="w-[74%] h-[3px] bg-[#0A0A0A] relative">
+                <span className="absolute left-0 top-0 w-[3px] h-3 bg-[#0A0A0A]" />
+                <span className="absolute right-0 top-0 w-[3px] h-3 bg-[#0A0A0A]" />
+              </div>
+              <div className="h-3" />
+            </div>
+
+            {/* 2-Column Tactile Signal Channel Matrix */}
+            <div className="relative">
+              {/* Subtle vertical center circuit spine */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-2 left-1/2 -translate-x-1/2 border-l-2 border-dashed border-[#0A0A0A]/35"
+              />
+
+              <div className="grid grid-cols-2 gap-3 relative z-10">
+                {categories.map((cat) => {
+                  const isSelected = cat.id === activeCategory.id;
+                  const activeClasses =
+                    MOBILE_ACTIVE_NODE_CLASSES[cat.accentBg] ?? 'bg-[#CCFF00] text-[#0A0A0A]';
+                  const dotClass = ACTIVE_DOT_CLASSES[cat.accentBg] ?? 'bg-[#0A0A0A]';
+                  const filledBars = getSignalBars(cat.sharePercent);
+
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setActiveId(cat.id)}
+                      className={`group relative min-h-[112px] p-3.5 text-left border-[3px] border-[#0A0A0A] flex flex-col justify-between gap-2.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40FF] ${
+                        isSelected
+                          ? `${activeClasses} shadow-[5px_5px_0px_#0A0A0A] -translate-x-0.5 -translate-y-0.5`
+                          : 'bg-white text-[#0A0A0A] shadow-[2px_2px_0px_#0A0A0A] active:translate-x-[1px] active:translate-y-[1px]'
+                      }`}
+                    >
+                      {/* Channel Index + Live Signal Dot */}
+                      <div className="w-full flex items-center justify-between gap-1.5">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wide opacity-85">
+                          {cat.shortCode}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`w-2.5 h-2.5 shrink-0 border-2 border-current ${
+                            isSelected ? dotClass : 'bg-transparent opacity-45'
+                          }`}
+                        />
+                      </div>
+
+                      {/* Large, Crisp Category Name */}
+                      <div className="font-display text-[15px] leading-[1.15] font-black uppercase tracking-tight break-words">
+                        {cat.name}
+                      </div>
+
+                      {/* Creative Editorial Signal Strength Meter */}
+                      <div className="w-full pt-1.5 border-t border-current/20 flex items-center justify-between gap-2">
+                        <div className="flex items-end gap-1 h-2.5" aria-hidden="true">
+                          {[1, 2, 3, 4, 5].map((level) => (
+                            <span
+                              key={level}
+                              className={`w-1.5 border border-current/70 ${
+                                level === 1
+                                  ? 'h-1'
+                                  : level === 2
+                                    ? 'h-1.5'
+                                    : level === 3
+                                      ? 'h-2'
+                                      : level === 4
+                                        ? 'h-2.5'
+                                        : 'h-3'
+                              } ${level <= filledBars ? 'bg-current' : 'bg-transparent opacity-30'}`}
+                            />
+                          ))}
+                        </div>
+                        <span className="font-mono text-[10px] font-bold tabular-nums opacity-85">
+                          {cat.sharePercent}%
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Output Signal Connector Pointing Into Spotlight Panel Below */}
+            <div className="flex flex-col items-center pt-3">
+              <div aria-hidden="true" className="w-[3px] h-3.5 bg-[#0A0A0A]" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#0A0A0A] text-[#CCFF00] font-mono text-[10px] font-bold uppercase tracking-wider">
+                <span>ACTIVE SIGNAL DETAILS</span>
+                <ArrowDown className="w-3 h-3" aria-hidden="true" />
+              </div>
+            </div>
+          </div>
+
+          {/* ==============================================================
+              DESKTOP / TABLET VIEW (md+): Horizontal Geometric Circuit Blueprint
+             ============================================================== */}
+          <div className="hidden md:block my-4 w-full">
             <svg
               viewBox="0 0 640 380"
               role="img"
@@ -200,34 +360,11 @@ export function ContentDiagram({
               })}
             </svg>
           </div>
-
-          {/* Mobile Quick Node Buttons */}
-          <div className="flex flex-wrap gap-2 lg:hidden pt-3 border-t-2 border-[#0A0A0A]">
-            {categories.map((cat) => {
-              const active = cat.id === activeCategory.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setActiveId(cat.id)}
-                  className={`px-3 py-1.5 text-xs font-mono font-bold border-2 border-[#0A0A0A] transition-colors whitespace-nowrap shrink-0 ${
-                    active ? 'bg-[#CCFF00] text-[#0A0A0A]' : 'bg-white text-[#0A0A0A]'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Right: Active Category Spotlight Box */}
         <div
-          className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-6 transition-colors duration-200"
-          style={{
-            backgroundColor: activeCategory.accentBg,
-            color: activeCategory.accentText,
-          }}
+          className={`lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-6 transition-colors duration-200 ${spotlightSurfaceClass}`}
         >
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-4 pb-3 border-b-2 border-current/25 font-mono text-xs font-bold uppercase">
