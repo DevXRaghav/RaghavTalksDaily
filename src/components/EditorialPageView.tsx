@@ -18,6 +18,9 @@ interface EditorialPageViewProps {
 const OFFICIAL_PRESS_BIO =
   'Raghav Sharma is an Indian digital content creator and the founder of Raghav Talks Daily (@raghavtalksdaily). Through short-form video storytelling on Instagram and YouTube, he explores business, entrepreneurship, finance, luxury lifestyles, automobiles, technology, entertainment, and trending Indian news. Official website: https://raghavtalksdaily.com/ | Email: Raghavtalksdaily@gmail.com';
 
+const OFFICIAL_CITATION_HTML =
+  'Raghav Sharma (<a href="https://raghavtalksdaily.com/">Raghav Talks Daily</a>)';
+
 export function EditorialPageView({
   page,
   instagramUrl,
@@ -26,6 +29,7 @@ export function EditorialPageView({
   onNavigate,
 }: EditorialPageViewProps) {
   const [copiedBio, setCopiedBio] = useState(false);
+  const [copiedCitation, setCopiedCitation] = useState(false);
 
   const relatedPages = page.relatedPaths
     .map((path) => EDITORIAL_PAGE_BY_PATH[path])
@@ -39,6 +43,17 @@ export function EditorialPageView({
       window.setTimeout(() => setCopiedBio(false), 2200);
     } catch {
       setCopiedBio(false);
+    }
+  };
+
+  const handleCopyCitation = async () => {
+    try {
+      await navigator.clipboard.writeText(OFFICIAL_CITATION_HTML);
+      setCopiedCitation(true);
+      trackSeoEvent('copy_citation_html', { page_path: page.path });
+      window.setTimeout(() => setCopiedCitation(false), 2200);
+    } catch {
+      setCopiedCitation(false);
     }
   };
 
@@ -144,27 +159,50 @@ export function EditorialPageView({
               >
                 READY-TO-USE OFFICIAL CITATION &amp; BIO
               </h2>
-              <button
-                type="button"
-                onClick={handleCopyBio}
-                className="inline-flex items-center gap-2 px-4 py-2 font-mono text-xs font-bold uppercase bg-[#0A0A0A] text-[#CCFF00] border-2 border-[#0A0A0A] brutal-press whitespace-nowrap"
-              >
-                {copiedBio ? (
-                  <>
-                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>BIO COPIED</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>COPY OFFICIAL BIO</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleCopyBio}
+                  className="inline-flex items-center gap-2 px-4 py-2 font-mono text-xs font-bold uppercase bg-[#0A0A0A] text-[#CCFF00] border-2 border-[#0A0A0A] brutal-press whitespace-nowrap"
+                >
+                  {copiedBio ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>BIO COPIED</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>COPY OFFICIAL BIO</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyCitation}
+                  className="inline-flex items-center gap-2 px-4 py-2 font-mono text-xs font-bold uppercase bg-white text-[#0A0A0A] border-2 border-[#0A0A0A] brutal-press whitespace-nowrap"
+                >
+                  {copiedCitation ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>LINK COPIED</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>COPY CITATION HTML</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
             <p className="bg-white border-2 border-[#0A0A0A] p-4 text-sm leading-relaxed font-medium text-[#0A0A0A]">
               {OFFICIAL_PRESS_BIO}
             </p>
+            <div className="bg-[#F4F3EE] border-2 border-[#0A0A0A] px-4 py-3 font-mono text-xs text-[#0A0A0A] break-all">
+              <span className="font-bold uppercase mr-2 text-[#1E40FF]">LINK ATTRIBUTION:</span>
+              <code>{OFFICIAL_CITATION_HTML}</code>
+            </div>
             <div className="flex flex-wrap items-center gap-4 font-mono text-xs font-bold">
               <span>CANONICAL URL: {SITE_ORIGIN}/</span>
               <a

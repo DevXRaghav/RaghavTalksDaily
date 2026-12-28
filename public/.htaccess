@@ -1,4 +1,5 @@
 DirectoryIndex index.html
+Options -MultiViews
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -10,7 +11,22 @@ DirectoryIndex index.html
   RewriteCond %{HTTP_HOST} ^(www\.)?raghavtalksdaily\.com$ [NC]
   RewriteRule ^ https://raghavtalksdaily.com%{REQUEST_URI} [R=301,L]
 
-  # SPA history routing for clean SEO URLs while allowing direct files (robots.txt, sitemap.xml, assets)
+  # Redirect direct .html requests (except index.html) to clean canonical URLs
+  RewriteCond %{THE_REQUEST} \s/+(.+?)\.html[\s?] [NC]
+  RewriteCond %{REQUEST_URI} !^/index\.html$ [NC]
+  RewriteRule ^ /%1 [R=301,L]
+
+  # Strip trailing slash on non-root URLs when not a physical directory
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} ^/(.+)/$
+  RewriteRule ^ /%1 [R=301,L]
+
+  # Serve pre-rendered static SEO HTML for clean URLs (HTTP 200 OK, zero redirect)
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}.html -f
+  RewriteRule ^(.+)$ $1.html [L]
+
+  # SPA fallback for any remaining routes while allowing direct files (robots.txt, sitemap.xml, assets)
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

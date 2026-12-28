@@ -2,10 +2,13 @@
 deployment:
   tasks:
     - export DEPLOYPATH=$HOME/public_html/
-    - /bin/rm -rf $DEPLOYPATH/assets $DEPLOYPATH/src
+    - /bin/rm -rf $DEPLOYPATH/assets $DEPLOYPATH/src $DEPLOYPATH/topics
     - /bin/cp -f deploy/index.html $DEPLOYPATH
+    - /bin/cp -f deploy/about-raghav-sharma.html $DEPLOYPATH
+    - /bin/cp -f deploy/press-media.html $DEPLOYPATH
     - /bin/cp -f deploy/.htaccess $DEPLOYPATH
     - /bin/cp -f deploy/robots.txt $DEPLOYPATH
     - /bin/cp -f deploy/sitemap.xml $DEPLOYPATH
+    - /bin/cp -Rf deploy/topics $DEPLOYPATH
     - /bin/cp -Rf deploy/assets $DEPLOYPATH
     - /bin/cp -Rf deploy/src $DEPLOYPATH

@@ -103,7 +103,15 @@ async function createServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      const normalizedReqPath = req.path.replace(/^\/+|\/+$/g, '');
+      if (normalizedReqPath && !normalizedReqPath.includes('..')) {
+        const prerenderedFile = path.resolve(distDir, `${normalizedReqPath}.html`);
+        if (prerenderedFile.startsWith(distDir + path.sep) && fs.existsSync(prerenderedFile)) {
+          res.sendFile(prerenderedFile);
+          return;
+        }
+      }
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
         res.sendFile(indexHtml);
